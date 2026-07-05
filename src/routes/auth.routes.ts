@@ -8,6 +8,222 @@ import { JwtPayload } from "../types";
 
 const router = Router()
 
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+}
+
+function renderConsentScreen(options: {
+    clientName: string
+    clientId: string
+    redirectUri: string
+    scope: string
+    userId: string
+    authorizeUrl: string
+}): string {
+    const { clientName, clientId, redirectUri, scope, userId, authorizeUrl } = options
+    const scopes = scope.split(/\s+/).filter(Boolean)
+    const scopeItems = scopes.length
+        ? scopes.map((item) => `<li><span class="scope-badge">${escapeHtml(item)}</span></li>`).join('')
+        : `<li><span class="scope-badge">${escapeHtml(scope)}</span></li>`
+    const denyUrl = `${escapeHtml(redirectUri)}?error=access_denied`
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Authorize ${escapeHtml(clientName)}</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 45%, #f1f5f9 100%);
+            color: #0f172a;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            line-height: 1.5;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 20px 40px -12px rgba(15, 23, 42, 0.12);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 2rem 2rem 1.25rem;
+            text-align: center;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .app-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1rem;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .card-header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-header p {
+            font-size: 0.9375rem;
+            color: #64748b;
+        }
+
+        .card-header strong {
+            color: #334155;
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 1.5rem 2rem;
+        }
+
+        .section-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94a3b8;
+            margin-bottom: 0.75rem;
+        }
+
+        .scope-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .scope-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            color: #334155;
+            width: 100%;
+        }
+
+        .scope-badge::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #6366f1;
+            flex-shrink: 0;
+        }
+
+        .card-footer {
+            padding: 1.25rem 2rem 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 0.75rem 1.25rem;
+            border-radius: 10px;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            border: none;
+        }
+
+        .btn-approve {
+            background: #4f46e5;
+            color: #ffffff;
+        }
+
+        .btn-approve:hover {
+            background: #4338ca;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+        }
+
+        .btn-deny {
+            background: #ffffff;
+            color: #64748b;
+            border: 1px solid #e2e8f0;
+        }
+
+        .btn-deny:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: #475569;
+        }
+
+        .disclaimer {
+            margin-top: 0.5rem;
+            font-size: 0.8125rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <header class="card-header">
+            <div class="app-icon" aria-hidden="true">${escapeHtml(clientName.charAt(0).toUpperCase())}</div>
+            <h1>Authorize application</h1>
+            <p><strong>${escapeHtml(clientName)}</strong> is requesting access to your account</p>
+        </header>
+
+        <section class="card-body">
+            <p class="section-label">Requested permissions</p>
+            <ul class="scope-list">${scopeItems}</ul>
+        </section>
+
+        <footer class="card-footer">
+            <form method="POST" action="${escapeHtml(authorizeUrl)}">
+                <input type="hidden" name="client_id" value="${escapeHtml(clientId)}" />
+                <input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}" />
+                <input type="hidden" name="scope" value="${escapeHtml(scope)}" />
+                <input type="hidden" name="user_id" value="${escapeHtml(userId)}" />
+                <button type="submit" class="btn btn-approve">Allow access</button>
+            </form>
+            <a href="${denyUrl}" class="btn btn-deny">Deny</a>
+            <p class="disclaimer">Only approve if you trust this application.</p>
+        </footer>
+    </main>
+</body>
+</html>`
+}
+
 
 router.post('/register', async (req:Request, res:Response)=>{
     const {name, redirect_uri} = req.body
@@ -38,28 +254,17 @@ router.get('/authorize', async (req:Request, res:Response)=>{
     // check redirect uri matches client redirect in db
     if(client.redirect_uri !== redirect_uri){
         return res.status(400).json({message:'Mismatch in redirect_uri'})
-    }
+    } 
 
-    const user_id = "f0c25ac2-f555-4671-86d0-667ce15693c6"
-
-    // return consent screen
     res.status(200).send(
-        `
-        <!DOCTYPE html>
-        <html>
-        <body>
-            <h1>${client.name} wants to access your account</h1>
-            <p>Scope requested: ${scope}</p>
-            <form method="POST" action="http://localhost:3000/api/v1/authorize">
-            <input type="hidden" name="client_id" value="${client_id}" />
-            <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
-            <input type="hidden" name="scope" value="${scope}" />
-            <input type="hidden" name="user_id" value="${user_id}" />
-            <button type="submit">Approve</button>
-            </form>
-        </body>
-        </html>
-        `
+        renderConsentScreen({
+            clientName: client.name,
+            clientId: client_id as string,
+            redirectUri: redirect_uri as string,
+            scope: scope as string,
+            userId: process.env.USER_ID!,
+            authorizeUrl: 'http://localhost:3000/api/v1/authorize',
+        })
     )
 })
 
