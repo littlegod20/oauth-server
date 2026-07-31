@@ -17,34 +17,99 @@ function escapeHtml(value: string): string {
         .replace(/'/g, '&#39;')
 }
 
+function describeScope(scope: string): { title: string; detail: string } {
+    const normalized = scope.toLowerCase()
+    const descriptions: Record<string, { title: string; detail: string }> = {
+        read: {
+            title: 'View your basic profile info',
+            detail: 'See your email address and account details',
+        },
+        write: {
+            title: 'Edit your account data',
+            detail: 'Make changes to information associated with your account',
+        },
+        profile: {
+            title: 'See your personal info',
+            detail: 'Including your name and email address',
+        },
+        email: {
+            title: 'See your email address',
+            detail: 'View the email associated with your Kobi Account',
+        },
+        offline_access: {
+            title: 'Stay signed in',
+            detail: 'Access your data when you are not actively using the app',
+        },
+    }
+    return (
+        descriptions[normalized] ?? {
+            title: `Access your data (${scope})`,
+            detail: 'Use this permission as described by the application',
+        }
+    )
+}
+
 function renderConsentScreen(options: {
     clientName: string
     clientId: string
     redirectUri: string
     scope: string
     userId: string
+    userEmail?: string
     authorizeUrl: string
 }): string {
-    const { clientName, clientId, redirectUri, scope, userId, authorizeUrl } = options
+    const { clientName, clientId, redirectUri, scope, userId, userEmail, authorizeUrl } = options
     const scopes = scope.split(/\s+/).filter(Boolean)
-    const scopeItems = scopes.length
-        ? scopes.map((item) => `<li><span class="scope-badge">${escapeHtml(item)}</span></li>`).join('')
-        : `<li><span class="scope-badge">${escapeHtml(scope)}</span></li>`
+    const scopeList = scopes.length ? scopes : [scope]
+    const scopeItems = scopeList
+        .map((item) => {
+            const { title, detail } = describeScope(item)
+            return `
+            <li class="scope-item">
+                <span class="scope-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 9l-8 8z" fill="currentColor"/>
+                    </svg>
+                </span>
+                <span class="scope-text">
+                    <span class="scope-title">${escapeHtml(title)}</span>
+                    <span class="scope-detail">${escapeHtml(detail)}</span>
+                </span>
+            </li>`
+        })
+        .join('')
     const denyUrl = `${escapeHtml(redirectUri)}?error=access_denied`
+    const accountLabel = userEmail || 'Kobi Account'
+    const avatarLetter = escapeHtml((userEmail || clientName || 'K').charAt(0).toUpperCase())
+    const clientInitial = escapeHtml(clientName.charAt(0).toUpperCase() || 'A')
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Authorize ${escapeHtml(clientName)}</title>
+    <title>Sign in with Kobi — ${escapeHtml(clientName)}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+        :root {
+            --kobi-blue: #1a73e8;
+            --kobi-blue-hover: #1765cc;
+            --kobi-blue-soft: #e8f0fe;
+            --ink: #202124;
+            --muted: #5f6368;
+            --line: #dadce0;
+            --surface: #ffffff;
+            --page: #f0f4f9;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 45%, #f1f5f9 100%);
-            color: #0f172a;
+            font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+            background: var(--page);
+            color: var(--ink);
             min-height: 100vh;
             display: flex;
             align-items: center;
@@ -53,64 +118,139 @@ function renderConsentScreen(options: {
             line-height: 1.5;
         }
 
-        .card {
+        .dialog {
             width: 100%;
-            max-width: 440px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 20px 40px -12px rgba(15, 23, 42, 0.12);
-            overflow: hidden;
+            max-width: 450px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(60, 64, 67, 0.15), 0 4px 8px rgba(60, 64, 67, 0.1);
+            padding: 40px 40px 28px;
         }
 
-        .card-header {
-            padding: 2rem 2rem 1.25rem;
-            text-align: center;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .app-icon {
-            width: 56px;
-            height: 56px;
-            margin: 0 auto 1rem;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #4f46e5, #6366f1);
+        .brand {
             display: flex;
             align-items: center;
-            justify-content: center;
+            gap: 10px;
+            margin-bottom: 28px;
+        }
+
+        .brand-mark {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #1a73e8 0%, #34a853 45%, #fbbc04 75%, #ea4335 100%);
+            display: grid;
+            place-items: center;
             color: #fff;
-            font-size: 1.5rem;
+            font-size: 0.85rem;
             font-weight: 700;
-            letter-spacing: -0.02em;
+            letter-spacing: -0.03em;
+            flex-shrink: 0;
         }
 
-        .card-header h1 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #0f172a;
-            margin-bottom: 0.5rem;
+        .brand-name {
+            font-size: 1.125rem;
+            font-weight: 500;
+            color: var(--ink);
+            letter-spacing: -0.01em;
         }
 
-        .card-header p {
+        .brand-name span {
+            color: var(--kobi-blue);
+            font-weight: 700;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 400;
+            line-height: 1.35;
+            margin-bottom: 1.25rem;
+            color: var(--ink);
+        }
+
+        h1 strong {
+            font-weight: 500;
+        }
+
+        .account-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            max-width: 100%;
+            padding: 4px 12px 4px 4px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            margin-bottom: 1.75rem;
+            background: #fff;
+        }
+
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #7b83eb;
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .account-email {
+            font-size: 0.875rem;
+            color: var(--ink);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .client-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid #f1f3f4;
+        }
+
+        .client-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--kobi-blue-soft);
+            color: var(--kobi-blue);
+            display: grid;
+            place-items: center;
+            font-size: 1rem;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .client-meta {
+            min-width: 0;
+        }
+
+        .client-meta .label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-bottom: 2px;
+        }
+
+        .client-meta .name {
             font-size: 0.9375rem;
-            color: #64748b;
-        }
-
-        .card-header strong {
-            color: #334155;
-            font-weight: 600;
-        }
-
-        .card-body {
-            padding: 1.5rem 2rem;
+            font-weight: 500;
+            color: var(--ink);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .section-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #94a3b8;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--ink);
             margin-bottom: 0.75rem;
         }
 
@@ -118,107 +258,177 @@ function renderConsentScreen(options: {
             list-style: none;
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
         }
 
-        .scope-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 0.75rem;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            font-size: 0.875rem;
-            color: #334155;
-            width: 100%;
+        .scope-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
         }
 
-        .scope-badge::before {
-            content: "";
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #6366f1;
+        .scope-icon {
+            color: var(--muted);
+            margin-top: 2px;
             flex-shrink: 0;
         }
 
-        .card-footer {
-            padding: 1.25rem 2rem 2rem;
+        .scope-text {
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            gap: 2px;
+        }
+
+        .scope-title {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--ink);
+        }
+
+        .scope-detail {
+            font-size: 0.8125rem;
+            color: var(--muted);
+        }
+
+        .disclaimer {
+            font-size: 0.8125rem;
+            color: var(--muted);
+            margin-bottom: 1.75rem;
+            line-height: 1.45;
+        }
+
+        .disclaimer a {
+            color: var(--kobi-blue);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .disclaimer a:hover {
+            text-decoration: underline;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .actions form {
+            margin: 0;
         }
 
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 100%;
-            padding: 0.75rem 1.25rem;
-            border-radius: 10px;
-            font-size: 0.9375rem;
-            font-weight: 600;
+            min-width: 88px;
+            height: 36px;
+            padding: 0 24px;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
             text-decoration: none;
             cursor: pointer;
-            transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
             border: none;
+            transition: background 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .btn-approve {
-            background: #4f46e5;
+        .btn-cancel {
+            background: transparent;
+            color: var(--kobi-blue);
+        }
+
+        .btn-cancel:hover {
+            background: var(--kobi-blue-soft);
+        }
+
+        .btn-continue {
+            background: var(--kobi-blue);
             color: #ffffff;
         }
 
-        .btn-approve:hover {
-            background: #4338ca;
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+        .btn-continue:hover {
+            background: var(--kobi-blue-hover);
+            box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
         }
 
-        .btn-deny {
-            background: #ffffff;
-            color: #64748b;
-            border: 1px solid #e2e8f0;
-        }
-
-        .btn-deny:hover {
-            background: #f8fafc;
-            border-color: #cbd5e1;
-            color: #475569;
-        }
-
-        .disclaimer {
-            margin-top: 0.5rem;
-            font-size: 0.8125rem;
-            color: #94a3b8;
+        .footer-note {
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid #f1f3f4;
+            font-size: 0.75rem;
+            color: #80868b;
             text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .dialog {
+                padding: 28px 24px 20px;
+                border: none;
+                box-shadow: none;
+                border-radius: 0;
+                max-width: none;
+                min-height: 100vh;
+            }
+
+            body {
+                padding: 0;
+                align-items: stretch;
+            }
+
+            h1 {
+                font-size: 1.25rem;
+            }
         }
     </style>
 </head>
 <body>
-    <main class="card">
-        <header class="card-header">
-            <div class="app-icon" aria-hidden="true">${escapeHtml(clientName.charAt(0).toUpperCase())}</div>
-            <h1>Authorize application</h1>
-            <p><strong>${escapeHtml(clientName)}</strong> is requesting access to your account</p>
-        </header>
+    <main class="dialog">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">K</div>
+            <div class="brand-name">Sign in with <span>Kobi</span></div>
+        </div>
 
-        <section class="card-body">
-            <p class="section-label">Requested permissions</p>
-            <ul class="scope-list">${scopeItems}</ul>
-        </section>
+        <h1><strong>${escapeHtml(clientName)}</strong> wants to access your Kobi Account</h1>
 
-        <footer class="card-footer">
+        <div class="account-chip" title="${escapeHtml(accountLabel)}">
+            <div class="avatar" aria-hidden="true">${avatarLetter}</div>
+            <span class="account-email">${escapeHtml(accountLabel)}</span>
+        </div>
+
+        <div class="client-row">
+            <div class="client-icon" aria-hidden="true">${clientInitial}</div>
+            <div class="client-meta">
+                <div class="label">Requesting access</div>
+                <div class="name">${escapeHtml(clientName)}</div>
+            </div>
+        </div>
+
+        <p class="section-label">This will allow ${escapeHtml(clientName)} to:</p>
+        <ul class="scope-list">${scopeItems}</ul>
+
+        <p class="disclaimer">
+            Make sure you trust ${escapeHtml(clientName)} before continuing.
+            You may be sharing sensitive info with this site or app.
+            You can remove access anytime from your Kobi Account settings.
+        </p>
+
+        <div class="actions">
+            <a href="${denyUrl}" class="btn btn-cancel">Cancel</a>
             <form method="POST" action="${escapeHtml(authorizeUrl)}">
                 <input type="hidden" name="client_id" value="${escapeHtml(clientId)}" />
                 <input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}" />
                 <input type="hidden" name="scope" value="${escapeHtml(scope)}" />
                 <input type="hidden" name="user_id" value="${escapeHtml(userId)}" />
-                <button type="submit" class="btn btn-approve">Allow access</button>
+                <button type="submit" class="btn btn-continue">Continue</button>
             </form>
-            <a href="${denyUrl}" class="btn btn-deny">Deny</a>
-            <p class="disclaimer">Only approve if you trust this application.</p>
-        </footer>
+        </div>
+
+        <p class="footer-note">Kobi Auth · Built by Kobi</p>
     </main>
 </body>
 </html>`
@@ -254,7 +464,10 @@ router.get('/authorize', async (req:Request, res:Response)=>{
     // check redirect uri matches client redirect in db
     if(client.redirect_uri !== redirect_uri){
         return res.status(400).json({message:'Mismatch in redirect_uri'})
-    } 
+    }
+
+    const userId = process.env.USER_ID!
+    const user = await findUserById(userId)
 
     res.status(200).send(
         renderConsentScreen({
@@ -262,7 +475,8 @@ router.get('/authorize', async (req:Request, res:Response)=>{
             clientId: client_id as string,
             redirectUri: redirect_uri as string,
             scope: scope as string,
-            userId: process.env.USER_ID!,
+            userId,
+            userEmail: user?.email,
             authorizeUrl: 'http://localhost:3000/api/v1/authorize',
         })
     )
