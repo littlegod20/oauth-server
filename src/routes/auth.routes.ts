@@ -543,7 +543,6 @@ router.post('/token', async (req:Request, res:Response) =>{
             if (!code || !redirect_uri){
                 return res.status(400).json({message: 'Missing required values: code, redirect_uri'})
             }
-            
 
             if (redirect_uri !== client.redirect_uri) {
                 return res.status(400).json({ message: 'redirect_uri mismatch' })
